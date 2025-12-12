@@ -1,19 +1,49 @@
 # ScarlettShowDamage
 
-## 构建发行版本
+## 简介
 
-发行版本用于正常使用, 不含 TabooLib 本体。
+这个插件基于 AttributePlus 和 Holographic Displays
 
-```
-./gradlew build
-```
+1. 可以让怪物头顶显示伤害
+2. 可以自定义伤害和暴击显示的数字
 
-## 构建开发版本
-
-开发版本包含 TabooLib 本体, 用于开发者使用, 但不可运行。
 
 ```
-./gradlew taboolibBuildApi -PDeleteCode
+# 重载配置文件
+/ScarlettShowDamage reload
+/ssd reload
 ```
 
-> 参数 -PDeleteCode 表示移除所有逻辑代码以减少体积。
+## 配置文件
+
+
+```
+# 重载时的提示
+reload-message: "ScarlettShowDamage 插件已重载"
+# 伤害显示时间: 秒
+timer: 2
+# 普通伤害显示
+number-replace:
+  0: "零"
+  1: "一"
+  2: "二"
+  3: "三"
+  4: "四"
+  5: "五"
+  6: "六"
+  7: "七"
+  8: "八"
+  9: "九"
+# 暴击伤害显示
+crit-number-replace:
+  0: "零"
+  1: "一"
+  2: "二"
+  3: "三"
+  4: "四"
+  5: "五"
+  6: "六"
+  7: "七"
+  8: "八"
+  9: "九"
+```

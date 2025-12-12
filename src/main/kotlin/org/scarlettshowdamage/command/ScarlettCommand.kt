@@ -10,9 +10,9 @@ import taboolib.common.platform.command.subCommand
 object ScarlettCommand {
     @CommandBody
     val reload = subCommand {
-        execute<CommandSender> { sender, context, argument ->
+        execute<CommandSender> { sender, _, _ ->
             ScarlettShowDamage.initConfig()
-            val reloadStr = ScarlettShowDamage.config.getString("reload-message")
+            val reloadStr = ScarlettShowDamage.config.getString("reload-message", "配置重载成功！")
             sender.sendMessage(reloadStr)
         }
     }

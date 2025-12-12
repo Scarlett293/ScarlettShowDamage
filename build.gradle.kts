@@ -20,8 +20,8 @@ taboolib {
             name("Scarlett")
         }
         dependencies {
-            name("AttributePlus")
-            name("HolographicDisplays")
+            name("AttributePlus").optional(true)
+            name("HolographicDisplays").optional(true)
         }
     }
     version { taboolib = "6.2.4-abd325ee" }
