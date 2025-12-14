@@ -13,6 +13,7 @@ taboolib {
     env {
         install(Basic)
         install(Bukkit)
+        install(BukkitUtil)
     }
     description {
         name = "ScarlettShowDamage"

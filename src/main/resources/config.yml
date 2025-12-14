@@ -1,5 +1,9 @@
 # 重载时的提示
 reload-message: "ScarlettShowDamage 插件已重载"
+# 是否开启头顶显示伤害
+isHeadShow: true
+# 是否开启ActionBar显示伤害
+isActionBar: false
 # 伤害显示时间: 秒
 timer: 2
 # 普通伤害显示

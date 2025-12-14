@@ -18,6 +18,11 @@ class DamageDisplayHelper(
     private val random = Random()
     private val playerHologramCache = ConcurrentHashMap<UUID, Any>()
 
+    private val isHeadShow: Boolean
+        get() = ScarlettShowDamage.config.getBoolean("isHeadShow")
+    private val isActionBar: Boolean
+        get() = ScarlettShowDamage.config.getBoolean("isActionBar")
+
     fun replaceNumber(number: Double, isCrit: Boolean): String {
         val numberStr = number.toInt().toString()
         return buildString {
@@ -31,6 +36,12 @@ class DamageDisplayHelper(
     }
 
     fun showDamageHologram(attacker: Player, damagedEntity: Entity, damage: Double, isCrit: Boolean) {
+        val damageText = replaceNumber(damage, isCrit)
+
+        if (isActionBar) sendDamageActionBar(attacker, damageText)
+
+        if (!isHeadShow) return
+
         val uniqueId = damagedEntity.uniqueId
         clearHologram(uniqueId)
 
@@ -38,7 +49,6 @@ class DamageDisplayHelper(
         val hologram = hdHelper.createHologram(location) ?: return
         playerHologramCache[uniqueId] = hologram
 
-        val damageText = replaceNumber(damage, isCrit)
         hdHelper.setHologramText(hologram, damageText)
         hdHelper.setHologramVisibility(hologram, attacker)
 
@@ -65,5 +75,13 @@ class DamageDisplayHelper(
                 }
             }
         }.runTaskLater(plugin, config.getInt("timer") * 20L)
+    }
+
+    private fun sendDamageActionBar(attacker: Player, damageText: String) {
+        try {
+            ActionBarHelper.sendActionBar(attacker, damageText, plugin)
+        } catch (e: Exception) {
+            plugin.logger.severe("发送伤害ActionBar失败: ${e.message}")
+        }
     }
 }
