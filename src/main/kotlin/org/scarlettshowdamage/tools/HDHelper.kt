@@ -1,10 +1,13 @@
 package org.scarlettshowdamage
 
+import me.filoghost.holographicdisplays.api.HolographicDisplaysAPI
+import me.filoghost.holographicdisplays.api.hologram.Hologram
+import me.filoghost.holographicdisplays.api.hologram.VisibilitySettings
 import org.bukkit.Location
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 import taboolib.common.platform.function.info
-import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
 
 class HDHelper(private val plugin: Plugin) {
     private val isHD3x: Boolean by lazy {
@@ -14,6 +17,38 @@ class HDHelper(private val plugin: Plugin) {
         } catch (e: ClassNotFoundException) {
             false
         }
+    }
+
+    private val hd2ApiClass: Class<*>? by lazy {
+        if (!isHD3x) {
+            try {
+                Class.forName("com.gmail.filoghost.holographicdisplays.api.HologramsAPI")
+            } catch (e: ClassNotFoundException) {
+                null
+            }
+        } else null
+    }
+
+    private val hd2CreateHologramMethod: Method? by lazy {
+        hd2ApiClass?.getMethod("createHologram", Plugin::class.java, Location::class.java)?.also {
+            it.isAccessible = true
+        }
+    }
+
+    private val hd2AppendTextLineMethod: Method? by lazy {
+        getHD2HologramMethod("appendTextLine", String::class.java)
+    }
+
+    private val hd2InsertTextLineMethod: Method? by lazy {
+        getHD2HologramMethod("insertTextLine", Int::class.java, String::class.java)
+    }
+
+    private val hd2GetVisibilityManagerMethod: Method? by lazy {
+        getHD2HologramMethod("getVisibilityManager")
+    }
+
+    private val hd2DeleteMethod: Method? by lazy {
+        getHD2HologramMethod("delete")
     }
 
     fun createHologram(location: Location): Any? {
@@ -26,7 +61,7 @@ class HDHelper(private val plugin: Plugin) {
 
     fun setHologramText(hologram: Any, text: String) {
         if (isHD3x) {
-            setHD3xText(hologram, text)
+            setHD3xText(hologram as Hologram, text)
         } else {
             setHD2xText(hologram, text)
         }
@@ -34,7 +69,7 @@ class HDHelper(private val plugin: Plugin) {
 
     fun setHologramVisibility(hologram: Any, player: Player) {
         if (isHD3x) {
-            setHD3xVisibility(hologram, player)
+            setHD3xVisibility(hologram as Hologram, player)
         } else {
             setHD2xVisibility(hologram)
         }
@@ -42,82 +77,106 @@ class HDHelper(private val plugin: Plugin) {
 
     fun deleteHologram(hologram: Any) {
         try {
-            hologram.javaClass.getMethod("delete").invoke(hologram)
+            if (isHD3x) {
+                (hologram as Hologram).delete()
+            } else {
+                hd2DeleteMethod?.invoke(hologram) ?: run {
+                    val deleteMethod = hologram.javaClass.getMethod("delete")
+                    deleteMethod.isAccessible = true
+                    deleteMethod.invoke(hologram)
+                }
+            }
         } catch (e: Exception) {
-            info("HD删除失败: ${e.message}")
+            info("${e.message}")
         }
     }
 
-    private fun createHD3xHologram(location: Location): Any? {
+    private fun createHD3xHologram(location: Location): Hologram? {
         return try {
-            val hd3Api = me.filoghost.holographicdisplays.api.HolographicDisplaysAPI.get(plugin)
+            val hd3Api = HolographicDisplaysAPI.get(plugin)
             hd3Api.createHologram(location)
         } catch (e: Exception) {
-            info("HD3.x创建失败: ${e.message} | 根异常: ${e.cause?.message}")
+            info("${e.message} | ${e.cause?.message}")
             null
         }
     }
 
     private fun createHD2xHologram(location: Location): Any? {
         return try {
-            val hd2ApiClass = Class.forName("com.gmail.filoghost.holographicdisplays.api.HologramsAPI")
-            val createMethod = hd2ApiClass.getMethod("createHologram", Plugin::class.java, Location::class.java)
-            createMethod.invoke(null, plugin, location)
+            hd2CreateHologramMethod?.invoke(null, plugin, location) ?: run {
+                val hd2ApiClass = Class.forName("com.gmail.filoghost.holographicdisplays.api.HologramsAPI")
+                val createMethod = hd2ApiClass.getMethod("createHologram", Plugin::class.java, Location::class.java)
+                createMethod.isAccessible = true
+                createMethod.invoke(null, plugin, location)
+            }
         } catch (e: Exception) {
-            info("HD2.x创建失败: ${e.message} | 根异常: ${e.cause?.message}")
+            info("${e.message} | ${e.cause?.message}")
             null
         }
     }
 
-    private fun setHD3xText(hologram: Any, text: String) {
+    private fun setHD3xText(hologram: Hologram, text: String) {
         try {
-            hologram.javaClass.getMethod("getLines").invoke(hologram)
-                .javaClass.getMethod("appendText", String::class.java)
-                .invoke(hologram.javaClass.getMethod("getLines").invoke(hologram), text)
+            hologram.lines.clear()
+            hologram.lines.appendText(text)
         } catch (e: Exception) {
-            info("HD3.x文本设置失败: ${e.message}")
+            info("${e.message}")
         }
     }
 
     private fun setHD2xText(hologram: Any, text: String) {
         try {
-            hologram.javaClass.getMethod("appendTextLine", String::class.java).invoke(hologram, text)
-        } catch (e: InvocationTargetException) {
+            hd2AppendTextLineMethod?.invoke(hologram, text) ?: run {
+                val appendMethod = hologram.javaClass.getMethod("appendTextLine", String::class.java)
+                appendMethod.isAccessible = true
+                appendMethod.invoke(hologram, text)
+            }
+        } catch (e: java.lang.reflect.InvocationTargetException) {
             val rootCause = e.cause
-            info("HD2.x文本设置失败: ${rootCause?.message ?: "未知"} | 根异常: ${rootCause?.javaClass?.name}")
+            info("${rootCause?.message ?: e.message} | ${rootCause?.javaClass?.name}")
         } catch (e: NoSuchMethodException) {
             try {
-                hologram.javaClass.getMethod("insertTextLine", Int::class.java, String::class.java)
-                    .invoke(hologram, 0, text)
+                hd2InsertTextLineMethod?.invoke(hologram, 0, text) ?: run {
+                    val insertMethod = hologram.javaClass.getMethod("insertTextLine", Int::class.java, String::class.java)
+                    insertMethod.isAccessible = true
+                    insertMethod.invoke(hologram, 0, text)
+                }
             } catch (e2: Exception) {
-                info("HD2.x文本设置失败: ${e2.message} | 根异常: ${e2.cause?.message}")
+                info("${e2.message} | ${e2.cause?.message}")
             }
         } catch (e: Exception) {
-            info("HD2.x文本设置失败: ${e.message} | 根异常: ${e.cause?.message} | 类型: ${e.javaClass.name}")
+            info("${e.message} | ${e.cause?.message} | ${e.javaClass.name}")
         }
     }
 
-    private fun setHD3xVisibility(hologram: Any, player: Player) {
+    private fun setHD3xVisibility(hologram: Hologram, player: Player) {
         try {
-            val visibilityManager = hologram.javaClass.getMethod("getVisibilitySettings").invoke(hologram)
-            val visibilityEnumClass =
-                Class.forName("me.filoghost.holographicdisplays.api.hologram.VisibilitySettings\$Visibility")
-            val hiddenEnum = visibilityEnumClass.getMethod("valueOf", String::class.java).invoke(null, "HIDDEN")
-            val visibleEnum = visibilityEnumClass.getMethod("valueOf", String::class.java).invoke(null, "VISIBLE")
-            visibilityManager.javaClass.getMethod("setGlobalVisibility", visibilityEnumClass)
-                .invoke(visibilityManager, hiddenEnum)
-            visibilityManager.javaClass.getMethod("setIndividualVisibility", Player::class.java, visibilityEnumClass)
-                .invoke(visibilityManager, player, visibleEnum)
+            val visibilitySettings = hologram.visibilitySettings
+            visibilitySettings.globalVisibility = VisibilitySettings.Visibility.HIDDEN
+            visibilitySettings.setIndividualVisibility(player, VisibilitySettings.Visibility.VISIBLE)
         } catch (e: Exception) {
-            info("HD3.x可见性设置失败: ${e.message}")
+            info("${e.message}")
         }
     }
 
     private fun setHD2xVisibility(hologram: Any) {
         try {
-            hologram.javaClass.getMethod("getVisibilityManager").invoke(hologram)
+            hd2GetVisibilityManagerMethod?.invoke(hologram) ?: run {
+                val getVisManagerMethod = hologram.javaClass.getMethod("getVisibilityManager")
+                getVisManagerMethod.isAccessible = true
+                getVisManagerMethod.invoke(hologram)
+            }
         } catch (e2: Exception) {
-            // 静默忽略，无日志输出
+        }
+    }
+
+    private fun getHD2HologramMethod(methodName: String, vararg parameterTypes: Class<*>): Method? {
+        return try {
+            Class.forName("com.gmail.filoghost.holographicdisplays.api.Hologram")
+                .getMethod(methodName, *parameterTypes)
+                ?.also { it.isAccessible = true }
+        } catch (e: Exception) {
+            null
         }
     }
 }

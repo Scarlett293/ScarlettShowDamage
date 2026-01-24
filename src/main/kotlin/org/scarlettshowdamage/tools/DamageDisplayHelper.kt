@@ -22,9 +22,34 @@ class DamageDisplayHelper(
         get() = ScarlettShowDamage.config.getBoolean("isHeadShow")
     private val isActionBar: Boolean
         get() = ScarlettShowDamage.config.getBoolean("isActionBar")
+    private val offSetX: Double
+        get() = ScarlettShowDamage.config.getDouble("offSetX")
+    private val offSetY: Double
+        get() = ScarlettShowDamage.config.getDouble("offSetY")
+    private val offSetZ: Double
+        get() = ScarlettShowDamage.config.getDouble("offSetZ")
+    private val indentations: List<Map<String, Any>>
+        get() = ScarlettShowDamage.config.getList("indentations") as? List<Map<String, Any>> ?: emptyList()
 
     fun replaceNumber(number: Double, isCrit: Boolean): String {
-        val numberStr = number.toInt().toString()
+        val sortedIndentations = indentations.sortedByDescending {
+            (it["num"] as? Number)?.toDouble() ?: 0.0
+        }
+
+        var replacedUnit = ""
+        var finalNumber = number
+        for (item in sortedIndentations) {
+            val num = (item["num"] as? Number)?.toDouble() ?: 0.0
+            if (num == 0.0) break
+
+            if (number >= num) {
+                finalNumber = number / num
+                replacedUnit = if(!isCrit) item["damage"].toString() else item["crit"].toString()
+                break
+            }
+        }
+
+        val numberStr = finalNumber.toInt().toString()
         return buildString {
             numberStr.forEach { char ->
                 append(
@@ -32,7 +57,7 @@ class DamageDisplayHelper(
                     else numberReplaceMap.getOrDefault(char, char.toString())
                 )
             }
-        }
+        } + replacedUnit
     }
 
     fun showDamageHologram(attacker: Player, damagedEntity: Entity, damage: Double, isCrit: Boolean) {
@@ -45,7 +70,11 @@ class DamageDisplayHelper(
         val uniqueId = damagedEntity.uniqueId
         clearHologram(uniqueId)
 
-        val location = damagedEntity.location.add(0.0, 2 + random.nextDouble(), 0.0)
+        val location = damagedEntity.location.add(
+            random.nextDouble() * offSetX * 2 - offSetX,
+            2 + random.nextDouble() * offSetY,
+            random.nextDouble() * offSetZ * 2 - offSetZ
+        )
         val hologram = hdHelper.createHologram(location) ?: return
         playerHologramCache[uniqueId] = hologram
 
@@ -53,6 +82,8 @@ class DamageDisplayHelper(
         hdHelper.setHologramVisibility(hologram, attacker)
 
         scheduleHologramDelete(uniqueId, hologram)
+
+        attacker.sendMessage("显示成功");
     }
 
     private fun clearHologram(entityId: UUID) {
